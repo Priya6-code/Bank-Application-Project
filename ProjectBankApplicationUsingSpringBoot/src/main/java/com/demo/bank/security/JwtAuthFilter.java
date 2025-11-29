@@ -1,0 +1,62 @@
+package com.demo.bank.security;
+
+import java.io.IOException;
+import java.util.List;
+
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+@Component
+
+public class JwtAuthFilter extends OncePerRequestFilter {
+
+    private final JwtService jwtService;
+
+    public JwtAuthFilter(JwtService jwtService) {
+        this.jwtService = jwtService;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+
+        String authHeader = request.getHeader("Authorization");
+//        authHeader= authHeader.substring(7).trim();
+
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            chain.doFilter(request, response);
+            return;
+        }
+System.out.println("Head =>"+authHeader);
+        String token = authHeader.substring(7).trim();
+        System.out.println("Token =>"+token);
+        String username = jwtService.getUsername(token);
+        
+
+        if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+
+        	UsernamePasswordAuthenticationToken authToken =
+        	        new UsernamePasswordAuthenticationToken(
+        	                username,
+        	                null,
+        	                List.of(new SimpleGrantedAuthority("ROLE_USER"))
+        	        );
+
+
+            authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+            SecurityContextHolder.getContext().setAuthentication(authToken);
+        }
+
+        chain.doFilter(request, response);
+    }
+}
+
